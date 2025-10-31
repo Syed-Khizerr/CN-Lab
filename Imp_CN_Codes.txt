@@ -1,0 +1,224 @@
+#client.py
+
+import socket
+s=socket.socket()
+host = "127.0.0.1"
+
+port = 65478
+s.connect((host, port))
+s.send("Hello Server!".encode())
+msg = s.recv(1024).decode()
+print("Server:", msg)
+s.close()
+
+#server.py
+
+import socket
+s=socket.socket()
+host = "127.0.0.1"
+
+port=65478
+s.bind((host,port))
+s.listen(1)
+print("Server listening on port", port)
+print("Waiting for connection...")
+conn,addr=s.accept()
+print("Connected to:",addr)
+msg=conn.recv(1024).decode()
+print("Client:",msg)
+conn.send("Hello Client,message received".encode())
+conn.close()
+
+#socketNs3.cc
+
+#include "ns3/core-module.h"
+#include "ns3/network-module.h"
+#include "ns3/internet-module.h"
+#include "ns3/point-to-point-module.h"
+#include "ns3/applications-module.h"
+#include "ns3/netanim-module.h"
+using namespace ns3;
+
+NS_LOG_COMPONENT_DEFINE("TcpClientServer");
+
+int main() {
+  NodeContainer nodes;
+  nodes.Create(2);
+
+  PointToPointHelper p2p;
+  p2p.SetDeviceAttribute("DataRate", StringValue("5Mbps"));
+  p2p.SetChannelAttribute("Delay", StringValue("2ms"));
+  NetDeviceContainer devices = p2p.Install(nodes);
+
+  InternetStackHelper stack;
+  stack.Install(nodes);
+
+  Ipv4AddressHelper address;
+  address.SetBase("10.1.1.0", "255.255.255.0");
+  Ipv4InterfaceContainer interfaces = address.Assign(devices);
+
+  uint16_t port = 9;
+  PacketSinkHelper sink("ns3::TcpSocketFactory",
+                        InetSocketAddress(Ipv4Address::GetAny(), port));
+  ApplicationContainer serverApp = sink.Install(nodes.Get(1));
+  serverApp.Start(Seconds(0.0));
+  serverApp.Stop(Seconds(10.0));
+
+  OnOffHelper client("ns3::TcpSocketFactory",
+                     InetSocketAddress(interfaces.GetAddress(1), port));
+  client.SetAttribute("DataRate", StringValue("2Mbps"));
+  client.SetAttribute("PacketSize", UintegerValue(1024));
+  ApplicationContainer clientApp = client.Install(nodes.Get(0));
+  clientApp.Start(Seconds(1.0));
+  clientApp.Stop(Seconds(9.0));
+
+  AnimationInterface anim("tcp_client_server.xml");
+  anim.SetConstantPosition(nodes.Get(0), 10, 10);
+  anim.SetConstantPosition(nodes.Get(1), 50, 10);
+
+  Simulator::Stop(Seconds(10.0));
+  Simulator::Run();
+  Simulator::Destroy();
+}
+
+#stopAndWait.cc
+
+#include "ns3/core-module.h"
+#include "ns3/network-module.h"
+#include "ns3/internet-module.h"
+#include "ns3/point-to-point-module.h"
+#include "ns3/applications-module.h"
+#include "ns3/netanim-module.h"
+using namespace ns3;
+
+NS_LOG_COMPONENT_DEFINE("StopAndWait");
+
+int main() {
+  NodeContainer nodes;
+  nodes.Create(2);
+
+  PointToPointHelper p2p;
+  p2p.SetDeviceAttribute("DataRate", StringValue("5Mbps"));
+  p2p.SetChannelAttribute("Delay", StringValue("2ms"));
+
+  NetDeviceContainer dev = p2p.Install(nodes);
+  InternetStackHelper stack;
+  stack.Install(nodes);
+
+  Ipv4AddressHelper address;
+  address.SetBase("10.1.1.0", "255.255.255.0");
+  Ipv4InterfaceContainer iface = address.Assign(dev);
+
+  OnOffHelper onoff("ns3::UdpSocketFactory", InetSocketAddress(iface.GetAddress(1), 9));
+  onoff.SetConstantRate(DataRate("1Mbps"));
+  ApplicationContainer sender = onoff.Install(nodes.Get(0));
+  sender.Start(Seconds(1.0));
+  sender.Stop(Seconds(5.0));
+
+  PacketSinkHelper sink("ns3::UdpSocketFactory", InetSocketAddress(Ipv4Address::GetAny(), 9));
+  ApplicationContainer receiver = sink.Install(nodes.Get(1));
+
+  AnimationInterface anim("stop_and_wait.xml");
+  anim.SetConstantPosition(nodes.Get(0), 10, 10);
+  anim.SetConstantPosition(nodes.Get(1), 40, 10);
+
+  Simulator::Stop(Seconds(6.0));
+  Simulator::Run();
+  Simulator::Destroy();
+}
+
+#goBackN.cc
+
+#include "ns3/core-module.h"
+#include "ns3/network-module.h"
+#include "ns3/internet-module.h"
+#include "ns3/point-to-point-module.h"
+#include "ns3/applications-module.h"
+#include "ns3/netanim-module.h"
+using namespace ns3;
+
+NS_LOG_COMPONENT_DEFINE("GoBackN");
+
+int main() {
+  NodeContainer nodes;
+  nodes.Create(2);
+
+  PointToPointHelper p2p;
+  p2p.SetDeviceAttribute("DataRate", StringValue("5Mbps"));
+  p2p.SetChannelAttribute("Delay", StringValue("2ms"));
+
+  NetDeviceContainer dev = p2p.Install(nodes);
+  InternetStackHelper stack;
+  stack.Install(nodes);
+
+  Ipv4AddressHelper address;
+  address.SetBase("10.1.2.0", "255.255.255.0");
+  Ipv4InterfaceContainer iface = address.Assign(dev);
+
+  uint32_t windowSize = 4;  // GBN window size
+  OnOffHelper onoff("ns3::UdpSocketFactory", InetSocketAddress(iface.GetAddress(1), 9));
+  onoff.SetConstantRate(DataRate("1Mbps"));
+  ApplicationContainer sender = onoff.Install(nodes.Get(0));
+  sender.Start(Seconds(1.0));
+  sender.Stop(Seconds(5.0));
+
+  PacketSinkHelper sink("ns3::UdpSocketFactory", InetSocketAddress(Ipv4Address::GetAny(), 9));
+  sink.Install(nodes.Get(1));
+
+  AnimationInterface anim("gobackn.xml");
+  anim.SetConstantPosition(nodes.Get(0), 10, 10);
+  anim.SetConstantPosition(nodes.Get(1), 40, 10);
+
+  Simulator::Stop(Seconds(6.0));
+  Simulator::Run();
+  Simulator::Destroy();
+}
+
+
+#selectiveRepeat.cc
+
+#include "ns3/core-module.h"
+#include "ns3/network-module.h"
+#include "ns3/internet-module.h"
+#include "ns3/point-to-point-module.h"
+#include "ns3/applications-module.h"
+#include "ns3/netanim-module.h"
+using namespace ns3;
+
+NS_LOG_COMPONENT_DEFINE("SelectiveRepeat");
+
+int main() {
+  NodeContainer nodes;
+  nodes.Create(2);
+
+  PointToPointHelper p2p;
+  p2p.SetDeviceAttribute("DataRate", StringValue("5Mbps"));
+  p2p.SetChannelAttribute("Delay", StringValue("2ms"));
+
+  NetDeviceContainer dev = p2p.Install(nodes);
+  InternetStackHelper stack;
+  stack.Install(nodes);
+
+  Ipv4AddressHelper address;
+  address.SetBase("10.1.3.0", "255.255.255.0");
+  Ipv4InterfaceContainer iface = address.Assign(dev);
+
+  uint32_t windowSize = 4;  // SR window size
+  OnOffHelper onoff("ns3::UdpSocketFactory", InetSocketAddress(iface.GetAddress(1), 9));
+  onoff.SetConstantRate(DataRate("1Mbps"));
+  ApplicationContainer sender = onoff.Install(nodes.Get(0));
+  sender.Start(Seconds(1.0));
+  sender.Stop(Seconds(5.0));
+
+  PacketSinkHelper sink("ns3::UdpSocketFactory", InetSocketAddress(Ipv4Address::GetAny(), 9));
+  sink.Install(nodes.Get(1));
+
+  AnimationInterface anim("selective_repeat.xml");
+  anim.SetConstantPosition(nodes.Get(0), 10, 10);
+  anim.SetConstantPosition(nodes.Get(1), 40, 10);
+
+  Simulator::Stop(Seconds(6.0));
+  Simulator::Run();
+  Simulator::Destroy();
+}
+
